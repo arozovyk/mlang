@@ -1,0 +1,6 @@
+(include_subdirs no)
+
+(library
+ (name utils_fs)
+ (package mlang)
+ (libraries utils_cli))

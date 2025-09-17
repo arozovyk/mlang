@@ -1,0 +1,6 @@
+(include_subdirs no)
+
+(library
+ (name utils_cli)
+ (package mlang)
+ (libraries ANSITerminal cmdliner dune-build-info))
