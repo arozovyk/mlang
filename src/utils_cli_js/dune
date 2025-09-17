@@ -1,0 +1,5 @@
+(library
+ (name utils_cli_js)
+ (package mlang)
+ (implements utils_cli_virtual)
+ (libraries js_of_ocaml))

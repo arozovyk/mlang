@@ -1,0 +1,16 @@
+(executable
+ (name main)
+ (package mlang)
+ (public_name mlang_js)
+ (modes js)
+ (libraries
+  mlang_interpreter
+  utils_cli_js
+  utils_fs_js
+  js_of_ocaml))
+
+(rule
+ (target main.js)
+ (deps main.exe)
+ (action
+  (run js_of_ocaml compile %{deps} -o %{target})))

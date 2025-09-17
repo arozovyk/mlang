@@ -1,0 +1,13 @@
+(library
+ (name mlang_interpreter)
+ (package mlang)
+ (libraries
+  com
+  mir
+  mir_number
+  mir_roundops
+  dbg_info
+  utils_cli_virtual
+  utils_fs_virtual
+  format_mir
+  strset))

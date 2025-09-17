@@ -1,0 +1,4 @@
+(library
+ (name utils_fs_js)
+ (package mlang)
+ (implements utils_fs_virtual))

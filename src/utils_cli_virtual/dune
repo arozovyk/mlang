@@ -1,0 +1,4 @@
+(library
+ (name utils_cli_virtual)
+ (package mlang)
+ (virtual_modules cli_interface))

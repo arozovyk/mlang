@@ -1,0 +1,8 @@
+(executable
+ (name main)
+ (package mlang)
+ (public_name mlang_native)
+ (libraries
+  mlang
+  utils_cli_native
+  utils_fs_native))

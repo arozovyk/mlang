@@ -1,0 +1,5 @@
+(library
+ (name utils_fs_native)
+ (package mlang)
+ (implements utils_fs_virtual)
+ (libraries utils_fs))
