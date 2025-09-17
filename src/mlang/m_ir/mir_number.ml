@@ -140,67 +140,62 @@ module RegularFloatNumber : NumberInterface = struct
   let is_zero x = x = 0.
 end
 
-let mpfr_abs (x : Mpfrf.t) : Mpfrf.t =
-  let out = Mpfr.init2 (Mpfr.get_prec x) in
-  ignore (Mpfr.abs out x Mpfr.Near);
-  Mpfrf.of_mpfr out
+let zarith_abs (x : Q.t) : Q.t = Q.abs x
 
-let mpfr_floor (x : Mpfrf.t) : Mpfrf.t =
-  let out = Mpfr.init () in
-  ignore (Mpfr.floor out x);
-  Mpfrf.of_mpfr out
+let zarith_floor (x : Q.t) : Q.t =
+  let num = Q.num x in
+  let den = Q.den x in
+  Q.of_bigint (Z.fdiv num den)
 
-let mpfr_ceil (x : Mpfrf.t) : Mpfrf.t =
-  let out = Mpfr.init () in
-  ignore (Mpfr.ceil out x);
-  Mpfrf.of_mpfr out
+let zarith_ceil (x : Q.t) : Q.t =
+  let num = Q.num x in
+  let den = Q.den x in
+  Q.of_bigint (Z.cdiv num den)
 
-module MPFRNumber : NumberInterface = struct
-  type t = Mpfrf.t
+module ZarithNumber : NumberInterface = struct
+  type t = Q.t
 
-  let rounding : Mpfr.round = Near
-
-  let format_t fmt f = Format.fprintf fmt "%a" Mpfrf.print f
+  let format_t fmt f = Format.fprintf fmt "%s" (Q.to_string f)
 
   let format_prec_t _mi _ma fmt f = format_t fmt f
 
-  let abs (x : t) : t = mpfr_abs x
+  let abs (x : t) : t = zarith_abs x
 
-  let floor (x : t) : t = mpfr_floor x
+  let floor (x : t) : t = zarith_floor x
 
-  let ceil (x : t) : t = mpfr_ceil x
+  let ceil (x : t) : t = zarith_ceil x
 
-  let of_int i = Mpfrf.of_int (Int64.to_int i) rounding
+  let of_int i = Q.of_int64 i
 
-  let to_int f = Int64.of_float (Mpfrf.to_float f)
+  let to_int f = Q.to_int64 f
 
-  let of_float f = Mpfrf.of_float f rounding
+  let of_float f = Q.of_float f
 
-  let of_float_input _ f = Mpfrf.of_float f rounding
+  let of_float_input _ f = Q.of_float f
 
-  let to_float f = Mpfrf.to_float ~round:rounding f
+  let to_float f = Q.to_float f
 
-  let zero () = Mpfrf.of_int 0 rounding
+  let zero () = Q.zero
 
-  let one () = Mpfrf.of_int 1 rounding
+  let one () = Q.one
 
-  let ( =. ) x y = Mpfrf.cmp x y = 0
+  let ( =. ) x y = Q.equal x y
 
-  let ( >=. ) x y = Mpfrf.cmp x y >= 0
+  let ( >=. ) x y = Q.geq x y
 
-  let ( >. ) x y = Mpfrf.cmp x y > 0
+  let ( >. ) x y = Q.gt x y
 
-  let ( <. ) x y = Mpfrf.cmp x y < 0
+  let ( <. ) x y = Q.lt x y
 
-  let ( <=. ) x y = Mpfrf.cmp x y <= 0
+  let ( <=. ) x y = Q.leq x y
 
-  let ( +. ) x y = Mpfrf.add x y rounding
+  let ( +. ) x y = Q.add x y
 
-  let ( -. ) x y = Mpfrf.sub x y rounding
+  let ( -. ) x y = Q.sub x y
 
-  let ( /. ) x y = Mpfrf.div x y rounding
+  let ( /. ) x y = Q.div x y
 
-  let ( *. ) x y = Mpfrf.mul x y rounding
+  let ( *. ) x y = Q.mul x y
 
   let ( %. ) x y =
     let d = x /. y in
@@ -213,45 +208,49 @@ module MPFRNumber : NumberInterface = struct
 
   let is_zero x = x =. zero ()
 
-  let is_nan_or_inf x = not (Mpfrf.number_p x)
+  let is_nan_or_inf x = not (Q.is_real x)
 end
 
 module IntervalNumber : NumberInterface = struct
-  type t = { down : Mpfrf.t; up : Mpfrf.t }
+  type t = { down : Q.t; up : Q.t }
 
-  let v (x : Mpfrf.t) (y : Mpfrf.t) : t = { down = x; up = y }
+  let v (x : Q.t) (y : Q.t) : t = { down = x; up = y }
 
   let format_t fmt f =
-    Format.fprintf fmt "[%a;%a]" Mpfrf.print f.down Mpfrf.print f.up
+    Format.fprintf fmt "[%s;%s]" (Q.to_string f.down) (Q.to_string f.up)
 
   let format_prec_t _mi _ma fmt f = format_t fmt f
 
   let abs x =
-    let id = mpfr_abs x.down in
-    let iu = mpfr_abs x.up in
+    let id = zarith_abs x.down in
+    let iu = zarith_abs x.up in
     v id iu
 
   let floor x =
-    let id = mpfr_floor x.down in
-    let iu = mpfr_floor x.up in
+    let id = zarith_floor x.down in
+    let iu = zarith_floor x.up in
     v id iu
 
   let ceil x =
-    let id = mpfr_ceil x.down in
-    let iu = mpfr_ceil x.up in
+    let id = zarith_ceil x.down in
+    let iu = zarith_ceil x.up in
     v id iu
 
   let of_int i =
-    v (Mpfrf.of_int (Int64.to_int i) Down) (Mpfrf.of_int (Int64.to_int i) Up)
+    let q = Q.of_int64 i in
+    v q q
 
-  let of_float (f : float) = v (Mpfrf.of_float f Down) (Mpfrf.of_float f Up)
+  let of_float (f : float) =
+    let q = Q.of_float f in
+    v q q
 
   let of_float_input (_v : Com.Var.t) (f : float) =
-    v (Mpfrf.of_float f Down) (Mpfrf.of_float f Up)
+    let q = Q.of_float f in
+    v q q
 
   let to_float (f : t) : float =
-    let fd = Mpfrf.to_float ~round:Down f.down in
-    let fu = Mpfrf.to_float ~round:Up f.up in
+    let fd = Q.to_float f.down in
+    let fu = Q.to_float f.up in
     if fd = fu then fd
     else
       let prec_diff = fu -. fd in
@@ -264,13 +263,13 @@ module IntervalNumber : NumberInterface = struct
 
   let to_int (f : t) : Int64.t = Int64.of_float (to_float f)
 
-  let zero () = v (Mpfrf.of_int 0 Down) (Mpfrf.of_int 0 Up)
+  let zero () = v Q.zero Q.zero
 
-  let one () = v (Mpfrf.of_int 1 Down) (Mpfrf.of_int 1 Up)
+  let one () = v Q.one Q.one
 
   let ( =. ) x y =
-    let outd = Mpfrf.cmp x.down y.down = 0 in
-    let outu = Mpfrf.cmp x.up y.up = 0 in
+    let outd = Q.equal x.down y.down in
+    let outu = Q.equal x.up y.up in
     if outd = outu then outu
     else
       Errors.raise_error
@@ -278,8 +277,8 @@ module IntervalNumber : NumberInterface = struct
            format_t x format_t y)
 
   let ( >=. ) x y =
-    let outd = Mpfrf.cmp x.down y.down >= 0 in
-    let outu = Mpfrf.cmp x.up y.up >= 0 in
+    let outd = Q.geq x.down y.down in
+    let outu = Q.geq x.up y.up in
     if outd = outu then outu
     else
       Errors.raise_error
@@ -288,8 +287,8 @@ module IntervalNumber : NumberInterface = struct
            format_t y)
 
   let ( >. ) x y =
-    let outd = Mpfrf.cmp x.down y.down > 0 in
-    let outu = Mpfrf.cmp x.up y.up > 0 in
+    let outd = Q.gt x.down y.down in
+    let outu = Q.gt x.up y.up in
     if outd = outu then outu
     else
       Errors.raise_error
@@ -297,8 +296,8 @@ module IntervalNumber : NumberInterface = struct
            format_t x format_t y)
 
   let ( <. ) x y =
-    let outd = Mpfrf.cmp x.down y.down < 0 in
-    let outu = Mpfrf.cmp x.up y.up < 0 in
+    let outd = Q.lt x.down y.down in
+    let outu = Q.lt x.up y.up in
     if outd = outu then outu
     else
       Errors.raise_error
@@ -306,8 +305,8 @@ module IntervalNumber : NumberInterface = struct
            format_t x format_t y)
 
   let ( <=. ) x y =
-    let outd = Mpfrf.cmp x.down y.down <= 0 in
-    let outu = Mpfrf.cmp x.up y.up <= 0 in
+    let outd = Q.leq x.down y.down in
+    let outu = Q.leq x.up y.up in
     if outd = outu then outu
     else
       Errors.raise_error
@@ -315,13 +314,13 @@ module IntervalNumber : NumberInterface = struct
            "Tried to compare %a <= %a but got inconsistent results" format_t x
            format_t y)
 
-  let ( +. ) x y = v (Mpfrf.add x.down y.down Down) (Mpfrf.add x.up y.up Up)
+  let ( +. ) x y = v (Q.add x.down y.down) (Q.add x.up y.up)
 
-  let ( -. ) x y = v (Mpfrf.sub x.down y.down Down) (Mpfrf.sub x.up y.up Up)
+  let ( -. ) x y = v (Q.sub x.down y.down) (Q.sub x.up y.up)
 
-  let ( /. ) x y = v (Mpfrf.div x.down y.down Down) (Mpfrf.div x.up y.up Up)
+  let ( /. ) x y = v (Q.div x.down y.down) (Q.div x.up y.up)
 
-  let ( *. ) x y = v (Mpfrf.mul x.down y.down Down) (Mpfrf.mul x.up y.up Up)
+  let ( *. ) x y = v (Q.mul x.down y.down) (Q.mul x.up y.up)
 
   let ( %. ) x y =
     let d = x /. y in
@@ -334,59 +333,59 @@ module IntervalNumber : NumberInterface = struct
 
   let is_zero x = x =. zero ()
 
-  let is_nan_or_inf x = not (Mpfrf.number_p x.down && Mpfrf.number_p x.up)
+  let is_nan_or_inf x = not (Q.is_real x.down && Q.is_real x.up)
 end
 
 module RationalNumber : NumberInterface = struct
-  type t = Mpqf.t
+  type t = Q.t
 
-  let format_t fmt f = Mpqf.print fmt f
+  let format_t fmt f = Format.fprintf fmt "%s" (Q.to_string f)
 
   let format_prec_t _mi _ma fmt f = format_t fmt f
 
-  let abs x = Mpqf.abs x
+  let abs x = Q.abs x
 
   let floor x =
-    let num = Mpqf.get_num x in
-    let dem = Mpqf.get_den x in
-    Mpqf.of_mpz (Mpzf.fdiv_q num dem)
+    let num = Q.num x in
+    let den = Q.den x in
+    Q.of_bigint (Z.fdiv num den)
 
   let ceil x =
-    let num = Mpqf.get_num x in
-    let dem = Mpqf.get_den x in
-    Mpqf.of_mpz (Mpzf.cdiv_q num dem)
+    let num = Q.num x in
+    let den = Q.den x in
+    Q.of_bigint (Z.cdiv num den)
 
-  let of_int i = Mpqf.of_int (Int64.to_int i)
+  let of_int i = Q.of_int64 i
 
-  let to_int f = Int64.of_float (Mpqf.to_float f)
+  let to_int f = Q.to_int64 f
 
-  let of_float f = Mpqf.of_float f
+  let of_float f = Q.of_float f
 
-  let of_float_input _ f = Mpqf.of_float f
+  let of_float_input _ f = Q.of_float f
 
-  let to_float f = Mpqf.to_float f
+  let to_float f = Q.to_float f
 
-  let zero () = Mpqf.of_int 0
+  let zero () = Q.zero
 
-  let one () = Mpqf.of_int 1
+  let one () = Q.one
 
-  let ( =. ) x y = Mpqf.equal x y
+  let ( =. ) x y = Q.equal x y
 
-  let ( >=. ) x y = Mpqf.cmp x y >= 0
+  let ( >=. ) x y = Q.geq x y
 
-  let ( >. ) x y = Mpqf.cmp x y > 0
+  let ( >. ) x y = Q.gt x y
 
-  let ( <. ) x y = Mpqf.cmp x y < 0
+  let ( <. ) x y = Q.lt x y
 
-  let ( <=. ) x y = Mpqf.cmp x y <= 0
+  let ( <=. ) x y = Q.leq x y
 
-  let ( +. ) x y = Mpqf.add x y
+  let ( +. ) x y = Q.add x y
 
-  let ( -. ) x y = Mpqf.sub x y
+  let ( -. ) x y = Q.sub x y
 
-  let ( /. ) x y = Mpqf.div x y
+  let ( /. ) x y = Q.div x y
 
-  let ( *. ) x y = Mpqf.mul x y
+  let ( *. ) x y = Q.mul x y
 
   let ( %. ) x y =
     let d = x /. y in
@@ -400,91 +399,87 @@ module RationalNumber : NumberInterface = struct
   let is_zero x = x =. zero ()
 
   let is_nan_or_inf (x : t) =
-    let max = Mpz.init () in
-    Mpz.pow_ui max (Mpz.of_int 2) 128;
-    let min = Mpzf.sub (Mpzf.of_int 0) max in
-    Mpzf.cmp (Mpqf.get_num x) max > 0
-    || Mpzf.cmp (Mpqf.get_den x) max > 0
-    || Mpzf.cmp (Mpqf.get_num x) min < 0
-    || Mpzf.cmp (Mpqf.get_den x) min < 0
+    let max = Z.pow (Z.of_int 2) 128 in
+    let min = Z.neg max in
+    Z.gt (Q.num x) max
+    || Z.gt (Q.den x) max
+    || Z.lt (Q.num x) min
+    || Z.lt (Q.den x) min
 end
 
 module BigIntFixedPointNumber (P : sig
   val scaling_factor_bits : int ref
 end) : NumberInterface = struct
-  type t = Mpzf.t
+  type t = Z.t
 
   let precision_modulo () =
     (* 2 ** P.bit_size_of_int *)
-    let result = Mpz.init () in
-    Mpz.pow_ui result (Mpzf.of_int 2) !P.scaling_factor_bits;
-    Mpzf.of_mpz result
+    Z.pow (Z.of_int 2) !P.scaling_factor_bits
 
   let format_t fmt (f : t) =
     Format.fprintf fmt "%f"
-      (Mpfrf.to_float
-         (Mpfrf.div (Mpfrf.of_mpz f Near)
-            (Mpfrf.of_mpz (precision_modulo ()) Near)
-            Near))
+      (Q.to_float
+         (Q.div (Q.of_bigint f)
+            (Q.of_bigint (precision_modulo ()))))
 
   let format_prec_t _mi _ma fmt (f : t) = format_t fmt f
 
   let modf x =
-    let int_part, frac_part = Mpzf.tdiv_qr x (precision_modulo ()) in
-    let int_part = Mpzf.mul int_part (precision_modulo ()) in
+    let int_part, frac_part = Z.div_rem x (precision_modulo ()) in
+    let int_part = Z.mul int_part (precision_modulo ()) in
     (frac_part, int_part)
 
-  let abs x = Mpzf.abs x
+  let abs x = Z.abs x
 
   let floor x =
     let prec_mod = precision_modulo () in
-    Mpzf.mul (Mpzf.fdiv_q x prec_mod) prec_mod
+    Z.mul (Z.fdiv x prec_mod) prec_mod
 
   let ceil x =
     let prec_mod = precision_modulo () in
-    Mpzf.mul (Mpzf.cdiv_q x prec_mod) prec_mod
+    Z.mul (Z.cdiv x prec_mod) prec_mod
 
-  let of_int i = Mpzf.mul (Mpzf.of_int (Int64.to_int i)) (precision_modulo ())
+  let of_int i = Z.mul (Z.of_int64 i) (precision_modulo ())
 
   let to_int f =
-    let s = Mpzf.to_float (Mpzf.tdiv_q f (precision_modulo ())) in
+    let s = Z.to_float (Z.div f (precision_modulo ())) in
     Int64.of_float s
 
   let of_float (f : float) : t =
     let frac_part, int_part = Float.modf f in
-    let frac_part_scaled = frac_part *. Mpzf.to_float (precision_modulo ()) in
-    Mpzf.add
-      (Mpzf.of_float frac_part_scaled)
-      (Mpzf.mul (Mpzf.of_float int_part) (precision_modulo ()))
+    let frac_part_scaled = frac_part *. Z.to_float (precision_modulo ()) in
+    Z.add
+      (Z.of_float frac_part_scaled)
+      (Z.mul (Z.of_float int_part) (precision_modulo ()))
 
   let of_float_input _ (f : float) : t = of_float f
 
   let to_float f =
     let frac_part, int_part = modf f in
-    Mpzf.to_float (Mpzf.tdiv_q int_part (precision_modulo ()))
-    +. (Mpzf.to_float frac_part /. Mpzf.to_float (precision_modulo ()))
+    Z.to_float (Z.div int_part (precision_modulo ()))
+    +. (Z.to_float frac_part /. Z.to_float (precision_modulo ()))
 
-  let zero () = Mpzf.of_int 0
+  let zero () = Z.zero
 
-  let one () = Mpzf.mul (Mpzf.of_int 1) (precision_modulo ())
+  let one () = Z.mul Z.one (precision_modulo ())
 
-  let ( =. ) x y = Mpzf.cmp x y = 0
+  let ( =. ) x y = Z.equal x y
 
-  let ( >=. ) x y = Mpzf.cmp x y >= 0
+  let ( >=. ) x y = Z.geq x y
 
-  let ( >. ) x y = Mpzf.cmp x y > 0
+  let ( >. ) x y = Z.gt x y
 
-  let ( <. ) x y = Mpzf.cmp x y < 0
+  let ( <. ) x y = Z.lt x y
 
-  let ( <=. ) x y = Mpzf.cmp x y <= 0
+  let ( <=. ) x y = Z.leq x y
 
-  let ( +. ) x y = Mpzf.add x y
+  let ( +. ) x y = Z.add x y
 
-  let ( -. ) x y = Mpzf.sub x y
+  let ( -. ) x y = Z.sub x y
 
-  let ( /. ) x y = Mpzf.tdiv_q (Mpzf.mul x (precision_modulo ())) y
+  let ( /. ) x y = Z.div (Z.mul x (precision_modulo ())) y
 
-  let ( *. ) x y = Mpzf.tdiv_q (Mpzf.mul x y) (precision_modulo ())
+  let ( *. ) x y = Z.div (Z.mul x y) (precision_modulo ())
 
   let ( %. ) x y =
     let d = x /. y in
